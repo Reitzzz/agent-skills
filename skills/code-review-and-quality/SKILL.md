@@ -1,6 +1,6 @@
 ---
 name: code-review-and-quality
-description: Conducts multi-axis code review. Use before merging any change. Use when reviewing code written by yourself, another agent, or a human. Use when you need to assess code quality across multiple dimensions before it enters the main branch. Use when asked to review a diff or a pull request, even when the diff is pasted inline and the review looks quick to do from reading it.
+description: Conducts multi-axis code review. Use before merging any change. Use when reviewing code written by yourself, another agent, or a human. Use when you need to assess code quality across multiple dimensions before it enters the main branch. Use when asked to review a diff, a pull request, a branch, or uncommitted changes, even when the diff is pasted inline and the review looks quick to do from reading it. Also triggers on casual requests such as "review 这个分支", "审一下这个改动", "过一遍这个 diff", "看看这段代码有没有问题", "merge 前帮我看一眼".
 ---
 
 # Code Review and Quality
@@ -10,6 +10,21 @@ description: Conducts multi-axis code review. Use before merging any change. Use
 Multi-dimensional code review with quality gates. Every change gets reviewed before merge — no exceptions. Review covers five axes: correctness, readability, architecture, security, and performance.
 
 **The approval standard:** Approve a change when it definitely improves overall code health, even if it isn't perfect. Perfect code doesn't exist — the goal is continuous improvement. Don't block a change because it isn't exactly how you would have written it. If it improves the codebase and follows the project's conventions, approve it.
+
+## Output Contract
+
+Every review response follows this structure. Do not collapse it into prose, and do not omit an axis.
+
+1. **结论先行** — one line: Approve or Request changes, plus the single highest-leverage finding.
+2. **五轴结论** — five labeled lines, one verdict each:
+   - Correctness(正确性) — …
+   - Readability(可读性) — …
+   - Architecture(架构) — …
+   - Security(安全) — …
+   - Performance(性能) — …
+   An axis with nothing to report still gets its line, marked "无发现" or "未涉及(原因)". Silent omission is a failure.
+3. **Findings** — a table: 严重度 | 位置(file:line) | 问题 | 建议修法. Severity labels: Critical / Required(no prefix) / Optional / Nit / FYI.
+4. **验证状态** — what was run, what was not, and why.
 
 ## When to Use
 
