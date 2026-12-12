@@ -1,18 +1,16 @@
 ---
 name: documentation-and-adrs
-description: Records decisions and documentation, and detects when documentation has drifted from the code it describes. Use when you need to document an architecture decision (ADR) or the reasoning behind a design choice, when changing public APIs, shipping features, when docs may be stale or out of sync with the code they describe, when working out which module docs are still accurate, or when setting up a check so docs cannot silently go out of date again.
+description: Maintains non-decision documentation — API reference (TSDoc, OpenAPI), README structure, changelog, inline why-comments — and detects documentation that has drifted from the code it describes. Use when writing or refreshing them, when docs may be stale or out of sync with the code they describe, when working out which module docs are still accurate, or when setting up a check so docs cannot silently go out of date again. Decision records belong to write-notes-like-deepseek.
 ---
 
 # Documentation and ADRs
 
 ## Overview
 
-Document decisions, not just code. The most valuable documentation captures the *why* — the context, constraints, and trade-offs that led to a decision. Code shows *what* was built; documentation explains *why it was built this way* and *what alternatives were considered*. This context is essential for future humans and agents working in the codebase.
+Keep explanatory documentation accurate. It captures the *why* behind the code — the constraints and trade-offs that shaped it. Decision records (the context, alternatives, and consequences of a decision) are handled by `write-notes-like-deepseek`, not this skill. Code shows *what* was built; documentation explains *why it was built this way*. This context is essential for future humans and agents working in the codebase.
 
 ## When to Use
 
-- Making a significant architectural decision
-- Choosing between competing approaches
 - Adding or changing a public API
 - Shipping a feature that changes user-facing behavior
 - Onboarding new team members (or agents) to the project
@@ -20,84 +18,9 @@ Document decisions, not just code. The most valuable documentation captures the 
 
 **When NOT to use:** Don't document obvious code. Don't add comments that restate what the code already says. Don't write docs for throwaway prototypes.
 
-## Architecture Decision Records (ADRs)
+## Decision Records
 
-ADRs capture the reasoning behind significant technical decisions. They're the highest-value documentation you can write.
-
-### When to Write an ADR
-
-- Choosing a framework, library, or major dependency
-- Designing a data model or database schema
-- Selecting an authentication strategy
-- Deciding on an API architecture (REST vs. GraphQL vs. tRPC)
-- Choosing between build tools, hosting platforms, or infrastructure
-- Any decision that would be expensive to reverse
-
-### Match the existing convention first
-
-Before creating an ADR, inspect the available repository context for an established convention — existing ADRs, project instructions, and ADR-related configuration or tooling (e.g. an `.adr-dir` file). An established convention overrides the defaults below. Match:
-
-- **Location and format** — e.g. `docs/adr/*.md`, `Documentation/Decisions/*.rst`, a MADR layout, or an `adr-tools` setup. Match the existing directory, file extension, and markup (Markdown vs reStructuredText).
-- **Numbering and naming** — continue the existing sequence and filename pattern (`ADR-004-Title.rst`, `0004-title.md`, …); don't restart at 001 or introduce a second scheme.
-- **Section headings** — reuse the project's heading set rather than imposing this template's.
-
-If the available evidence conflicts, surface the conflict rather than silently introducing another scheme. Only when no convention can be established do you apply the default below.
-
-### ADR Template
-
-Store ADRs in `docs/decisions/` with sequential numbering (unless the project already uses another location — see above):
-
-```markdown
-# ADR-001: Use PostgreSQL for primary database
-
-## Status
-Proposed | Accepted | Superseded by ADR-XXX | Deprecated
-
-## Date
-2025-01-15
-
-## Context
-We need a primary database for the task management application. Key requirements:
-- Relational data model (users, tasks, teams with relationships)
-- ACID transactions for task state changes
-- Support for full-text search on task content
-- Managed hosting available (for small team, limited ops capacity)
-
-## Decision
-Use PostgreSQL with Prisma ORM.
-
-## Alternatives Considered
-
-### MongoDB
-- Pros: Flexible schema, easy to start with
-- Cons: Our data is inherently relational; would need to manage relationships manually
-- Rejected: Relational data in a document store leads to complex joins or data duplication
-
-### SQLite
-- Pros: Zero configuration, embedded, fast for reads
-- Cons: Limited concurrent write support, no managed hosting for production
-- Rejected: Not suitable for multi-user web application in production
-
-### MySQL
-- Pros: Mature, widely supported
-- Cons: PostgreSQL has better JSON support, full-text search, and ecosystem tooling
-- Rejected: PostgreSQL is the better fit for our feature requirements
-
-## Consequences
-- Prisma provides type-safe database access and migration management
-- We can use PostgreSQL's full-text search instead of adding Elasticsearch
-- Team needs PostgreSQL knowledge (standard skill, low risk)
-- Hosting on managed service (Supabase, Neon, or RDS)
-```
-
-### ADR Lifecycle
-
-```
-PROPOSED → ACCEPTED → (SUPERSEDED or DEPRECATED)
-```
-
-- **Don't delete old ADRs.** They capture historical context.
-- When a decision changes, write a new ADR that references and supersedes the old one.
+Route decision records to `write-notes-like-deepseek`. The context, alternatives, and consequences of a decision live under `docs/decisions/{lifecycle}/{class}/` in that skill's format, checked by its gates. This skill covers the other documentation described below; link to a decision record from a comment or the README when the rationale matters.
 
 ## Inline Documentation
 
@@ -143,7 +66,7 @@ function calculateTotal(items: CartItem[]): number {
  * If called after hydration, it causes a flash of unstyled content
  * because the theme context isn't available during SSR.
  *
- * See ADR-003 for the full design rationale.
+ * See the decision record under docs/decisions/ for the full design rationale.
  */
 export function initializeTheme(theme: Theme): void {
   // ...
@@ -223,7 +146,7 @@ One-paragraph description of what this project does.
 
 ## Architecture
 Brief overview of the project structure and key design decisions.
-Link to ADRs for details.
+Link to decision records for details.
 
 ## Contributing
 How to contribute, coding standards, PR process.
@@ -254,7 +177,7 @@ Special consideration for AI agent context:
 
 - **CLAUDE.md / rules files** — Document project conventions so agents follow them
 - **Spec files** — Keep specs updated so agents build the right thing
-- **ADRs** — Help agents understand why past decisions were made (prevents re-deciding)
+- **Decision records** — Help agents understand why past decisions were made (prevents re-deciding); write them with `write-notes-like-deepseek`
 - **Inline gotchas** — Prevent agents from falling into known traps
 
 ## Prose Review
@@ -293,7 +216,6 @@ When you correct a doc that has a change log, append a dated entry that says why
 | "The code is self-documenting" | Code shows what. It doesn't show why, what alternatives were rejected, or what constraints apply. |
 | "We'll write docs when the API stabilizes" | APIs stabilize faster when you document them. The doc is the first test of the design. |
 | "Nobody reads docs" | Agents do. Future engineers do. Your 3-months-later self does. |
-| "ADRs are overhead" | A 10-minute ADR prevents a 2-hour debate about the same decision six months later. |
 | "Comments get outdated" | Comments on *why* are stable. Comments on *what* get outdated — that's why you only write the former. |
 | "I'll tidy the change log while I'm in here" | Git holds the old text; the log holds the reasons. Rewriting it destroys the only copy of the reasoning and preserves nothing. |
 
@@ -304,7 +226,6 @@ When you correct a doc that has a change log, append a dated entry that says why
 - README that doesn't explain how to run the project
 - Commented-out code instead of deletion
 - TODO comments that have been there for weeks
-- No ADRs in a project with significant architectural choices
 - Documentation that restates the code instead of explaining intent
 - A change log that has been rewritten rather than appended to
 - A doc called current when the commit order of the doc and its code could not be determined
@@ -313,7 +234,6 @@ When you correct a doc that has a change log, append a dated entry that says why
 
 After documenting:
 
-- [ ] ADRs exist for all significant architectural decisions
 - [ ] README covers quick start, commands, and architecture overview
 - [ ] API functions have parameter and return type documentation
 - [ ] Known gotchas are documented inline where they matter
