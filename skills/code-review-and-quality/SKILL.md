@@ -23,7 +23,7 @@ Every review response follows this structure. Do not collapse it into prose, and
    - Security(安全) — …
    - Performance(性能) — …
    An axis with nothing to report still gets its line, marked "无发现" or "未涉及(原因)". Silent omission is a failure.
-3. **Findings** — a table: 严重度 | 位置(file:line) | 问题 | 建议修法. Severity labels: Critical / Required(no prefix) / Optional / Nit / FYI.
+3. **Findings** — a table: 严重度 | 位置(file:line) | 问题 | 建议修法. Keep the existing severity labels: Critical / Required (no prefix) / Optional / Nit / FYI. For each substantive finding, include its trigger, expected versus observed behavior, impact, evidence level, and blocking scope. Keep the table scannable: use numbered rows and put longer evidence or reproduction details below the table under the same numbers.
 4. **验证状态** — what was run, what was not, and why.
 
 ## When to Use
@@ -176,7 +176,7 @@ Tests reveal intent and coverage:
 - Would the tests catch a regression if the code changed?
 ```
 
-Answer the last question by experiment, not by reading. Invert one condition the change adds (drop a negation, swap `&&` for `||`), run the suite, then restore the file from a copy. A mutation that stays green is a finding: name the test case that is missing. For a project-wide mutation score, see `constraint-driven-development`.
+Reuse an existing test when evidence shows it fails for the same regression mechanism. If coverage is uncertain and the result would affect the verdict, try a focused mutation in an authorized disposable copy, never the reviewed worktree. A green mutation matters only if it changes the supported behavior the test is meant to protect; name the missing assertion or case. Add a check at another layer only if existing tests bypass the relevant path, such as a mock bypassing the real transaction or lock. If you cannot run the check, say so. For a project-wide mutation score, see `constraint-driven-development`.
 
 ### Step 3: Review the Implementation
 
@@ -193,19 +193,21 @@ For each file changed:
 
 ### Step 4: Categorize Findings
 
-Before reporting a finding, check it against the callers, guards and tests that reach the changed code, and drop it if they rule it out. Label defects that already exist in the base separately from regressions this change introduces. Zero findings is a valid result; do not invent one.
+Before reporting a finding, check the callers, guards, and tests on the supported path. Use the actual deployment and established contracts, not a hypothetical topology or a changed assertion that merely makes a test pass. If a lock, transaction, or other concrete constraint rules out the trigger, drop the finding and state the reason when reconciling a disputed item. A failed attempt to reproduce is not proof of impossibility; a visible symptom is not required when persistent data or another invariant is already violated.
 
-Label every comment with its severity so the author knows what's required vs optional:
+Distinguish reproduction through a real entry point, controlled reproduction, static reasoning, and unverified claims. A reachable path and a concrete contract violation can establish a defect without a live reproduction; an interface-only counterexample without a supported caller or violated invariant is a hardening observation, not a demonstrated production regression. Attribute pre-existing defects separately from regressions. Merge findings with the same root cause without losing distinct failing cases. Zero findings is a valid result.
 
-| Prefix | Meaning | Author Action |
-|--------|---------|---------------|
-| *(no prefix)* | Required change | Must address before merge |
-| **Critical:** | Blocks merge | Security vulnerability, data loss, broken functionality |
-| **Nit:** | Minor, optional | Author may ignore — formatting, style preferences |
-| **Optional:** / **Consider:** | Suggestion | Worth considering but not required |
-| **FYI** | Informational only | No action needed — context for future reference |
+Label each comment by severity. For substantive findings, record the blocking scope independently.
 
-This prevents authors from treating all feedback as mandatory and wasting time on optional suggestions.
+| Prefix | Meaning |
+|--------|---------|
+| *(no prefix)* | Required correction for a substantive defect or unmet requirement |
+| **Critical:** | Severe impact, such as a security vulnerability, data loss, or broken core functionality |
+| **Nit:** | Minor, optional formatting or style feedback |
+| **Optional:** / **Consider:** | Suggestion, not required |
+| **FYI** | Informational only |
+
+Mark **merge**, **release/cutover only**, or **neither**. Critical and Required do not imply merge blocking: an issue tied to a later cutover stops that cutover, not an unrelated merge. A missing mandatory check is a verification gap for the action that requires it, not a confirmed defect. Request changes for unresolved merge blockers; approval to merge is not approval to release.
 
 **Lead with what matters.** Order findings by leverage: correctness and security first, then structural regressions and missed simplifications, then everything else. Don't bury a real issue under cosmetic nits — a few high-conviction comments beat a long list. If you have one structural problem and ten nits, the structural problem *is* the review.
 
@@ -285,7 +287,7 @@ When resolving review disputes, apply this hierarchy:
 3. **Software design** must be evaluated on engineering principles, not personal preference
 4. **Codebase consistency** is acceptable if it doesn't degrade overall health
 
-**Don't accept "I'll clean it up later."** Experience shows deferred cleanup rarely happens. Require cleanup before submission unless it's a genuine emergency. If surrounding issues can't be addressed in this change, require filing a bug with self-assignment.
+**Do not defer a merge blocker with a vague promise.** Resolve it before merge, or record an explicit decision from the authorized owner to accept the risk. Non-blocking cleanup can be handed off without widening the patch. Do not create or assign an issue unless authorized.
 
 ## Honesty in Review
 
@@ -379,7 +381,7 @@ For triaging `npm audit` findings and supply-chain risk (typosquatting, compromi
 |---|---|
 | "It works, that's good enough" | Working code that's unreadable, insecure, or architecturally wrong creates debt that compounds. |
 | "I wrote it, so I know it's correct" | Authors are blind to their own assumptions. Every change benefits from another set of eyes. |
-| "We'll clean it up later" | Later never comes. The review is the quality gate — use it. Require cleanup before merge, not after. |
+| "We'll clean it up later" | A vague promise does not clear a merge blocker. Keep non-blocking cleanup separate. |
 | "AI-generated code is probably fine" | AI code needs more scrutiny, not less. It's confident and plausible, even when wrong. |
 | "The tests pass, so it's good" | Tests are necessary but not sufficient. They don't catch architecture problems, security issues, or readability concerns. |
 | "The refactor makes it cleaner" | Relocating complexity isn't reducing it. If the reader still holds the same number of concepts, the structure didn't improve — look for the version where branches disappear. |
@@ -394,9 +396,9 @@ For triaging `npm audit` findings and supply-chain risk (typosquatting, compromi
 - "LGTM" without evidence of actual review
 - Security-sensitive changes without security-focused review
 - Large PRs that are "too big to review properly" (split them)
-- No regression tests with bug fix PRs
+- Bug fix without evidence that a test catches the regression
 - Review comments without severity labels — makes it unclear what's required vs optional
-- Accepting "I'll fix it later" — it never happens
+- Treating a vague promise as resolution of a merge blocker
 - A refactor that moves code around without reducing the number of concepts a reader must hold
 - A change that grows an already-large file instead of decomposing it
 - New conditionals scattered into unrelated code paths (a missing abstraction)
@@ -408,8 +410,8 @@ For triaging `npm audit` findings and supply-chain risk (typosquatting, compromi
 
 After review is complete:
 
-- [ ] All Critical issues are resolved
-- [ ] All Required (no-prefix) changes are resolved or explicitly deferred with justification
+- [ ] Merge blockers are resolved or an authorized owner explicitly accepted the recorded risk
+- [ ] Release-only blockers are recorded against the relevant release or cutover; do not report a release pass while they remain
 - [ ] Tests pass
 - [ ] Build succeeds
 - [ ] The verification story is documented (what changed, how it was verified)
