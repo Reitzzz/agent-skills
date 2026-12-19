@@ -23,8 +23,12 @@ Every review response follows this structure. Do not collapse it into prose, and
    - Security(安全) — …
    - Performance(性能) — …
    An axis with nothing to report still gets its line, marked "无发现" or "未涉及(原因)". Silent omission is a failure.
-3. **Findings** — a table: 严重度 | 位置(file:line) | 问题 | 建议修法. Keep the existing severity labels: Critical / Required (no prefix) / Optional / Nit / FYI. For each substantive finding, include its trigger, expected versus observed behavior, impact, evidence level, and blocking scope. Keep the table scannable: use numbered rows and put longer evidence or reproduction details below the table under the same numbers.
+3. **Findings** — a table: 严重度 | 位置(file:line) | 问题 | 建议修法. **Only include issues introduced or materially amplified by the reviewed change** (if none, write "无发现" and do not request changes over baseline debt). Keep the existing severity labels: Critical / Required (no prefix) / Optional / Nit / FYI. For each substantive finding, include its trigger, expected versus observed behavior, impact, evidence level, and blocking scope. Keep the table scannable: use numbered rows and put longer evidence or reproduction details below the table under the same numbers.
 4. **验证状态** — what was run, what was not, and why.
+5. **顺带发现的基线问题（不阻塞合入）** *(optional appendix — omit when empty)* — for pre-existing issues verified as unchanged from the baseline:
+   - Already recorded in the repo's known-issues ledger (e.g. `docs/known-issues.md`) or an existing issue → **skip silently** unless this change worsens it.
+   - Untracked and **high-severity** (security vulnerability or data corruption) → list here as a one-liner per item, never in the main Findings table.
+   - Untracked medium/low pre-existing issues → **omit by default** unless the user explicitly asked to audit historical issues too.
 
 ## When to Use
 
@@ -156,13 +160,15 @@ Every change needs a description that stands alone in version control history.
 
 ### Step 1: Understand the Context
 
-Before looking at code, understand the intent:
+Before looking at code, anchor the diff baseline and understand the intent:
 
 ```
 - What is this change trying to accomplish?
 - What spec or task does it implement?
 - What is the expected behavior change?
 ```
+
+For branch or PR reviews, default to **diff-scoped review**: anchor the baseline with `git merge-base <base> HEAD` and inspect `git diff -M -C <base>..HEAD` so file renames and cross-file code moves are tracked rather than misread as newly written code. Expand to a full-file/historical audit only when the user explicitly requests it.
 
 ### Step 2: Review the Tests First
 
@@ -180,10 +186,10 @@ Reuse an existing test when evidence shows it fails for the same regression mech
 
 ### Step 3: Review the Implementation
 
-Walk through the code with the five axes in mind:
+Walk through the changed code with the five axes in mind (read surrounding unchanged lines for context, not as an open audit):
 
 ```
-For each file changed:
+For each changed hunk and affected caller:
 1. Correctness: Does this code do what the test says it should?
 2. Readability: Can I understand this without help?
 3. Architecture: Does this fit the system?
@@ -195,7 +201,12 @@ For each file changed:
 
 Before reporting a finding, check the callers, guards, and tests on the supported path. Use the actual deployment and established contracts, not a hypothetical topology or a changed assertion that merely makes a test pass. If a lock, transaction, or other concrete constraint rules out the trigger, drop the finding and state the reason when reconciling a disputed item. A failed attempt to reproduce is not proof of impossibility; a visible symptom is not required when persistent data or another invariant is already violated.
 
-Distinguish reproduction through a real entry point, controlled reproduction, static reasoning, and unverified claims. A reachable path and a concrete contract violation can establish a defect without a live reproduction; an interface-only counterexample without a supported caller or violated invariant is a hardening observation, not a demonstrated production regression. Attribute pre-existing defects separately from regressions. Merge findings with the same root cause without losing distinct failing cases. Zero findings is a valid result.
+**Baseline attribution gate (mandatory for branch/PR diffs):** Before putting any candidate finding into the main Findings table, verify whether the same behavior already existed on `<base>` (for refactored or relocated code, check the pre-move source file on `<base>`):
+
+- **Branch-introduced or amplified** (new bug, or materially broader blast radius / higher trigger frequency) → place in the main Findings table, grade severity normally, and evaluate merge blocking.
+- **Unchanged from `<base>` (Pre-existing)** → keep out of the main Findings table and never block merge (`Request changes`) on it; apply the Output Contract pre-existing triage (skip tracked known issues unless worsened; put untracked security/data-corruption issues in the closing non-blocking appendix; omit untracked medium/low baseline issues unless a historical audit was requested).
+
+Distinguish reproduction through a real entry point, controlled reproduction, static reasoning, and unverified claims. A reachable path and a concrete contract violation can establish a defect without a live reproduction; an interface-only counterexample without a supported caller or violated invariant is a hardening observation, not a demonstrated production regression. Merge findings with the same root cause without losing distinct failing cases. Zero findings is a valid result.
 
 Label each comment by severity. For substantive findings, record the blocking scope independently.
 
@@ -405,11 +416,13 @@ For triaging `npm audit` findings and supply-chain risk (typosquatting, compromi
 - A bespoke helper that duplicates an existing canonical one, or feature logic placed in a shared module
 - A bulk "bump dependencies" PR with no changelog review and no per-package isolation
 - A lockfile change that's hand-edited, uncommitted, or merged without reviewing its diff
+- Reporting unchanged pre-existing baseline bugs in the main Findings table, blocking merge on them, or re-flagging issues already recorded in the project's known-issues ledger when the branch did not worsen them
 
 ## Verification
 
 After review is complete:
 
+- [ ] Every finding in the main Findings table was verified against `merge-base` as branch-introduced or amplified (pre-existing issues triaged out)
 - [ ] Merge blockers are resolved or an authorized owner explicitly accepted the recorded risk
 - [ ] Release-only blockers are recorded against the relevant release or cutover; do not report a release pass while they remain
 - [ ] Tests pass
